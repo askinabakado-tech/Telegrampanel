@@ -1,0 +1,191 @@
+<!-- templates/index.html -->
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Telegram DM Panel</title>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+
+<style>
+body{
+    background:#0f172a;
+    color:#fff;
+    font-family:Arial, Helvetica, sans-serif;
+}
+.sidebar{
+    width:260px;
+    min-height:100vh;
+    background:#111827;
+    position:fixed;
+    left:0;
+    top:0;
+    padding:30px 20px;
+}
+.sidebar h3{
+    color:#38bdf8;
+    font-weight:700;
+}
+.sidebar a{
+    display:block;
+    padding:12px 15px;
+    color:#cbd5e1;
+    text-decoration:none;
+    border-radius:10px;
+    margin-bottom:8px;
+}
+.sidebar a:hover{
+    background:#1e293b;
+    color:#fff;
+}
+.main{
+    margin-left:280px;
+    padding:30px;
+}
+.cardx{
+    background:#111827;
+    border:1px solid #1e293b;
+    border-radius:18px;
+    padding:22px;
+}
+.table{
+    color:#fff;
+}
+.badge-soft{
+    background:#1e293b;
+}
+.btn-main{
+    background:#38bdf8;
+    border:none;
+}
+.btn-main:hover{
+    background:#0ea5e9;
+}
+.small-muted{
+    color:#94a3b8;
+}
+</style>
+</head>
+<body>
+
+<div class="sidebar">
+    <h3><i class="bi bi-telegram"></i> Telegram</h3>
+    <p class="small-muted">DM Control Panel</p>
+
+    <a href="/"><i class="bi bi-grid"></i> Dashboard</a>
+    <a href="/session/add"><i class="bi bi-person-plus"></i> Oturum Ekle</a>
+    <a href="/list/upload"><i class="bi bi-upload"></i> Liste Yükle</a>
+    <a href="/campaign/new"><i class="bi bi-send-plus"></i> Kampanya Başlat</a>
+</div>
+
+<div class="main">
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+{% for category, message in messages %}
+<div class="alert alert-{{ category }} rounded-4">{{ message }}</div>
+{% endfor %}
+{% endwith %}
+
+<div class="row g-4 mb-4">
+
+<div class="col-md-4">
+<div class="cardx">
+<h6 class="small-muted">Toplam Oturum</h6>
+<h2>{{ sessions|length }}</h2>
+</div>
+</div>
+
+<div class="col-md-4">
+<div class="cardx">
+<h6 class="small-muted">Yüklenen Listeler</h6>
+<h2>{{ lists|length }}</h2>
+</div>
+</div>
+
+<div class="col-md-4">
+<div class="cardx">
+<h6 class="small-muted">Kampanyalar</h6>
+<h2>{{ campaigns|length }}</h2>
+</div>
+</div>
+
+</div>
+
+<div class="row g-4">
+
+<div class="col-lg-4">
+<div class="cardx">
+<div class="d-flex justify-content-between mb-3">
+<h5>Oturumlar</h5>
+<a href="/session/add" class="btn btn-main btn-sm">+ Yeni</a>
+</div>
+
+{% for s in sessions %}
+<div class="border rounded-4 p-3 mb-3 border-secondary">
+<b>{{ s.name }}</b><br>
+<span class="small-muted">{{ s.phone }}</span><br><br>
+
+{% if s.is_active %}
+<span class="badge bg-success">Aktif</span>
+{% else %}
+<span class="badge bg-secondary">Pasif</span>
+<a href="/session/activate/{{ s.id }}" class="btn btn-warning btn-sm ms-2">Aktifleştir</a>
+{% endif %}
+
+<a href="/session/delete/{{ s.id }}" onclick="return confirm('Silinsin mi?')" class="btn btn-danger btn-sm float-end">Sil</a>
+</div>
+{% endfor %}
+</div>
+</div>
+
+<div class="col-lg-4">
+<div class="cardx">
+<div class="d-flex justify-content-between mb-3">
+<h5>Listeler</h5>
+<a href="/list/upload" class="btn btn-main btn-sm">+ Yükle</a>
+</div>
+
+{% for l in lists %}
+<div class="border rounded-4 p-3 mb-3 border-secondary">
+<b>{{ l.name }}</b><br>
+<span class="small-muted">{{ l.total }} kullanıcı</span>
+
+<a href="/list/delete/{{ l.id }}" class="btn btn-danger btn-sm float-end">Sil</a>
+</div>
+{% endfor %}
+</div>
+</div>
+
+<div class="col-lg-4">
+<div class="cardx">
+<div class="d-flex justify-content-between mb-3">
+<h5>Kampanyalar</h5>
+<a href="/campaign/new" class="btn btn-success btn-sm">+ Başlat</a>
+</div>
+
+{% for c in campaigns %}
+<div class="border rounded-4 p-3 mb-3 border-secondary">
+<b>{{ c.name }}</b><br>
+
+{% if c.status == 'completed' %}
+<span class="badge bg-success">Tamamlandı</span>
+{% elif c.status == 'running' %}
+<span class="badge bg-primary">Çalışıyor</span>
+{% else %}
+<span class="badge bg-warning">Bekliyor</span>
+{% endif %}
+
+<a href="/campaign/report/{{ c.id }}" class="btn btn-info btn-sm float-end">Rapor</a>
+</div>
+{% endfor %}
+</div>
+</div>
+
+</div>
+
+</div>
+
+</body>
+</html>

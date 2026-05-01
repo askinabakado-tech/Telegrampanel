@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Telegram Üye Kazıma</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #0f0f1a;
+            margin: 0;
+            padding: 20px;
+            color: #eee;
+        }
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: #1e1e2e;
+            padding: 24px;
+            border-radius: 20px;
+        }
+        h1 { font-size: 1.8rem; margin-bottom: 20px; border-left: 5px solid #5865f2; padding-left: 15px; }
+        .card {
+            background: #2a2a3a;
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 25px;
+        }
+        label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 600;
+        }
+        input, button {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 16px;
+            border-radius: 12px;
+            border: none;
+            font-size: 1rem;
+        }
+        input {
+            background: #0f0f1a;
+            color: white;
+            border: 1px solid #3a3a4a;
+        }
+        button {
+            background: #5865f2;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        button.secondary { background: #2e2e3e; }
+        button.danger { background: #e03a3a; }
+        .hidden { display: none; }
+        .error { color: #ff8a8a; background: #2c1a1a; padding: 10px; border-radius: 10px; margin-top: 10px; }
+        .success { color: #8aff8a; background: #1a2c1a; padding: 10px; border-radius: 10px; }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        th, td {
+            border: 1px solid #3a3a4a;
+            padding: 8px;
+            text-align: left;
+        }
+        th { background: #2a2a3a; }
+        .export-buttons { margin-top: 20px; display: flex; gap: 10px; justify-content: flex-end; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>📡 Telegram Üye Kazıma</h1>
+
+    <!-- API Ayarları (ilk adım) -->
+    <div class="card" id="apiSettings">
+        <h3>🔑 Telegram API Bilgileri (my.telegram.org)</h3>
+        <div id="apiStatus"></div>
+        <label>API ID</label>
+        <input type="number" id="apiId" placeholder="Örn: 1234567">
+        <label>API Hash</label>
+        <input type="text" id="apiHash" placeholder="Örn: abc123...">
+        <button id="saveApiBtn">Kaydet ve Devam Et</button>
+    </div>
+
+    <!-- Giriş Bölümü (başta gizli) -->
+    <div id="loginSection" class="card hidden">
+        <h3>🔐 Telegram Hesabına Giriş</h3>
+        <div id="loginStatus"></div>
+        <div id="step1">
+            <label>Telefon numarası (uluslararası format, örn: +905551234567)</label>
+            <input type="tel" id="phone" placeholder="+905551234567">
+            <button id="sendCodeBtn">Kod Gönder</button>
+        </div>
+        <div id="step2" class="hidden">
+            <label>Doğrulama kodu</label>
+            <input type="text" id="code" placeholder="12345">
+            <div id="passwordGroup" class="hidden">
+                <label>İki adımlı doğrulama şifresi (varsa)</label>
+                <input type="password" id="password" placeholder="Şifreniz">
+            </div>
+            <div style="display: flex; gap: 10px;">
+                <button id="verifyBtn">Giriş Yap</button>
+                <button id="cancelLoginBtn" class="secondary">İptal</button>
+            </div>
+        </div>
+        <div id="loggedInInfo" class="hidden">
+            <div class="success">✅ Giriş yapıldı: <span id="userInfo"></span></div>
+            <button id="logoutBtn" class="danger">Çıkış Yap</button>
+        </div>
+    </div>
+
+    <!-- Üye Kazıma Bölümü (başta gizli) -->
+    <div id="scrapeSection" class="card hidden">
+        <h3>👥 Üyeleri Kazı</h3>
+        <label>Grup / Kanal bağlantısı veya @kullanıcıadı</label>
+        <input type="text" id="chatId" placeholder="Örn: @deneme_grup">
+        <button id="scrapeBtn">Üyeleri Getir</button>
+        <div id="scrapeResult"></div>
+        <div id="memberTableContainer" class="hidden">
+            <div id="memberCount"></div>
+            <div style="overflow-x: auto;">
+                <table id="memberTable">
+                    <thead><tr><th>Kullanıcı Adı</th><th>İsim</th><th>Telefon</th><th>Bot</th><th>Premium</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <div class="export-buttons">
+                <button id="exportCsvBtn" class="secondary">CSV İndir</button>
+                <button id="exportJsonBtn" class="secondary">JSON İndir</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentMembers = [];
+
+    async function apiCall(endpoint, data = null) {
+        const options = { method: data ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json' } };
+        if (data) options.body = JSON.stringify(data);
+        const res = await fetch(endpoint, options);
+        return await res.json();
+    }
+
+    // API bilgilerini kaydet ve giriş bölümünü göster
+    document.getElementById('saveApiBtn').onclick = async () => {
+        const apiId = document.getElementById('apiId').value.trim();
+        const apiHash = document.getElementById('apiHash').value.trim();
+        if (!apiId || !apiHash) {
+            alert('API ID ve Hash giriniz');
+            return;
+        }
+        const res = await fetch('/api/set_api', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ api_id: apiId, api_hash: apiHash })
+        });
+        const data = await res.json();
+        const statusDiv = document.getElementById('apiStatus');
+        if (data.success) {
+            statusDiv.innerHTML = '<div class="success">✅ API bilgileri kaydedildi.</div>';
+            // API ayarları kartını gizle, giriş bölümünü göster
+            document.getElementById('apiSettings').classList.add('hidden');
+            document.getElementById('loginSection').classList.remove('hidden');
+            // Başarılı kayıttan sonra eğer oturum varsa kontrol et
+            checkSession();
+        } else {
+            statusDiv.innerHTML = `<div class="error">❌ Hata: ${data.error}</div>`;
+        }
+    };
+
+    async function checkSession() {
+        const resp = await apiCall('/api/check_session');
+        if (resp.authorized) {
+            document.getElementById('step1').classList.add('hidden');
+            document.getElementById('step2').classList.add('hidden');
+            document.getElementById('loggedInInfo').classList.remove('hidden');
+            document.getElementById('userInfo').innerText = resp.user?.first_name ? `${resp.user.first_name} ${resp.user.last_name || ''}` : 'oturum açık';
+            document.getElementById('scrapeSection').classList.remove('hidden');
+        } else {
+            document.getElementById('step1').classList.remove('hidden');
+            document.getElementById('step2').classList.add('hidden');
+            document.getElementById('loggedInInfo').classList.add('hidden');
+            document.getElementById('scrapeSection').classList.add('hidden');
+        }
+    }
+
+    document.getElementById('sendCodeBtn').onclick = async () => {
+        const phone = document.getElementById('phone').value.trim();
+        if (!phone) { alert('Telefon numarası giriniz.'); return; }
+        const result = await apiCall('/api/send_code', { phone });
+        if (result.success) {
+            document.getElementById('step1').classList.add('hidden');
+            document.getElementById('step2').classList.remove('hidden');
+            document.getElementById('loginStatus').innerHTML = '<div class="success">Kod gönderildi.</div>';
+        } else if (result.code === 'API_MISSING') {
+            // API bilgileri kaybolmuş, tekrar API ayarlarına dön
+            document.getElementById('apiSettings').classList.remove('hidden');
+            document.getElementById('loginSection').classList.add('hidden');
+            document.getElementById('scrapeSection').classList.add('hidden');
+            document.getElementById('apiStatus').innerHTML = '<div class="error">API kimlik bilgileriniz kayboldu, lütfen tekrar girin.</div>';
+        } else {
+            document.getElementById('loginStatus').innerHTML = `<div class="error">Hata: ${result.error}</div>`;
+        }
+    };
+
+    document.getElementById('verifyBtn').onclick = async () => {
+        const code = document.getElementById('code').value.trim();
+        const password = document.getElementById('password').value;
+        if (!code) { alert('Kodu giriniz.'); return; }
+        const result = await apiCall('/api/verify_code', { code, password });
+        if (result.success) {
+            document.getElementById('step2').classList.add('hidden');
+            document.getElementById('loggedInInfo').classList.remove('hidden');
+            document.getElementById('userInfo').innerText = `${result.user?.first_name || ''} ${result.user?.last_name || ''}`;
+            document.getElementById('scrapeSection').classList.remove('hidden');
+            document.getElementById('loginStatus').innerHTML = '<div class="success">Giriş başarılı!</div>';
+        } else if (result.need_password) {
+            document.getElementById('passwordGroup').classList.remove('hidden');
+            document.getElementById('loginStatus').innerHTML = '<div class="error">İki adımlı doğrulama şifresi gerekli.</div>';
+        } else {
+            document.getElementById('loginStatus').innerHTML = `<div class="error">Hata: ${result.error}</div>`;
+        }
+    };
+
+    document.getElementById('cancelLoginBtn').onclick = () => {
+        document.getElementById('step1').classList.remove('hidden');
+        document.getElementById('step2').classList.add('hidden');
+        document.getElementById('passwordGroup').classList.add('hidden');
+        document.getElementById('code').value = '';
+        document.getElementById('password').value = '';
+        document.getElementById('loginStatus').innerHTML = '';
+    };
+
+    document.getElementById('logoutBtn').onclick = async () => {
+        await apiCall('/api/logout');
+        // Çıkış yapınca API ayarlarına dön
+        document.getElementById('apiSettings').classList.remove('hidden');
+        document.getElementById('loginSection').classList.add('hidden');
+        document.getElementById('scrapeSection').classList.add('hidden');
+        document.getElementById('apiStatus').innerHTML = '';
+        document.getElementById('apiId').value = '';
+        document.getElementById('apiHash').value = '';
+    };
+
+    document.getElementById('scrapeBtn').onclick = async () => {
+        const chatId = document.getElementById('chatId').value.trim();
+        if (!chatId) { alert('Grup/kanal bilgisi giriniz.'); return; }
+        const resultDiv = document.getElementById('scrapeResult');
+        resultDiv.innerHTML = '<div>⏳ Kazınıyor, lütfen bekleyin (büyük gruplarda 1-2 dakika sürebilir)...</div>';
+        const result = await apiCall('/api/get_members', { chat_id: chatId });
+        if (result.success) {
+            currentMembers = result.members;
+            document.getElementById('memberCount').innerHTML = `Toplam ${result.total} üye bulundu. (İlk 200 gösteriliyor)`;
+            const tbody = document.querySelector('#memberTable tbody');
+            tbody.innerHTML = '';
+            for (const m of result.members.slice(0, 200)) {
+                const row = tbody.insertRow();
+                row.insertCell(0).innerText = m.username || '-';
+                row.insertCell(1).innerText = `${m.first_name || ''} ${m.last_name || ''}`.trim() || 'İsimsiz';
+                row.insertCell(2).innerText = m.phone || '-';
+                row.insertCell(3).innerHTML = m.is_bot ? 'Bot' : '-';
+                row.insertCell(4).innerHTML = m.is_premium ? 'Premium' : '-';
+            }
+            document.getElementById('memberTableContainer').classList.remove('hidden');
+            resultDiv.innerHTML = '<div class="success">✅ Kazıma tamamlandı.</div>';
+        } else {
+            resultDiv.innerHTML = `<div class="error">❌ Hata: ${result.error}</div>`;
+        }
+    };
+
+    // Export fonksiyonları
+    document.getElementById('exportCsvBtn').onclick = () => {
+        if (!currentMembers.length) return;
+        let csv = "Username,First Name,Last Name,Phone,Is Bot,Is Premium\n";
+        for (const m of currentMembers) {
+            csv += `"${m.username || ''}","${m.first_name || ''}","${m.last_name || ''}","${m.phone || ''}","${m.is_bot}","${m.is_premium}"\n`;
+        }
+        const blob = new Blob([csv], { type: 'text/csv' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'telegram_members.csv';
+        a.click();
+        URL.revokeObjectURL(a.href);
+    };
+
+    document.getElementById('exportJsonBtn').onclick = () => {
+        if (!currentMembers.length) return;
+        const blob = new Blob([JSON.stringify(currentMembers, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'telegram_members.json';
+        a.click();
+        URL.revokeObjectURL(a.href);
+    };
+</script>
+</body>
+</html>

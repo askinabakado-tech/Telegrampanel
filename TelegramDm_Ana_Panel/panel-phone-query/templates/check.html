@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Telegram Hesap Doğrulayıcı - Sorgula</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: system-ui, sans-serif; background: #f0f2f5; margin: 0; padding: 20px; }
+        .container { max-width: 1400px; margin: 0 auto; background: white; border-radius: 16px; padding: 2rem; }
+        h1 { color: #0088cc; }
+        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px,1fr)); gap: 1.5rem; background: #f8f9fa; padding: 1.5rem; border-radius: 12px; margin-bottom: 2rem; }
+        .form-group { margin-bottom: 1rem; }
+        label { font-weight: 600; display: block; margin-bottom: 0.5rem; }
+        input, textarea { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 8px; }
+        button { background: #0088cc; color: white; border: none; padding: 12px 24px; border-radius: 40px; cursor: pointer; }
+        .stats { display: flex; gap: 1rem; flex-wrap: wrap; margin: 1rem 0; }
+        .stat-card { background: #eef2ff; padding: 1rem; border-radius: 12px; flex: 1; text-align: center; }
+        .stat-number { font-size: 2rem; font-weight: bold; color: #0088cc; }
+        .result-item { background: #f7f8fa; border-radius: 12px; padding: 1rem; margin-bottom: 1rem; overflow-x: auto; }
+        .photo-preview { max-width: 150px; border-radius: 8px; margin-bottom: 10px; }
+        .error { color: red; background: #ffebee; padding: 0.5rem; border-radius: 8px; }
+        .loading { display: none; text-align: center; margin: 1rem; }
+        .spinner { border: 3px solid #f3f3f3; border-top: 3px solid #0088cc; border-radius: 50%; width: 30px; height: 30px; animation: spin 1s linear infinite; display: inline-block; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .button-group { margin-top: 1rem; display: flex; gap: 10px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>🔍 Telegram Hesap Sorgulama</h1>
+    <form id="searchForm" enctype="multipart/form-data">
+        <div class="form-grid">
+            <div>
+                <h3>📞 Telefon Numaraları</h3>
+                <div class="form-group">
+                    <label>Metin alanı (virgülle ayır)</label>
+                    <textarea name="phone_numbers_text" placeholder="+905551234567, +49123456789"></textarea>
+                </div>
+                <div class="form-group">
+                    <label>veya CSV/TXT dosyası</label>
+                    <input type="file" name="phone_file" accept=".csv,.txt">
+                </div>
+            </div>
+            <div>
+                <h3>🔖 Kullanıcı Adları</h3>
+                <div class="form-group">
+                    <label>Metin alanı (virgülle ayır)</label>
+                    <textarea name="usernames_text" placeholder="username, @username2"></textarea>
+                </div>
+                <div class="form-group">
+                    <label>veya CSV/TXT dosyası</label>
+                    <input type="file" name="username_file" accept=".csv,.txt">
+                </div>
+            </div>
+        </div>
+        <div class="form-group">
+            <input type="checkbox" name="download_photos" id="download_photos">
+            <label for="download_photos" style="display: inline-block; margin-left: 8px;">📸 Profil fotoğraflarını indir</label>
+        </div>
+        <input type="hidden" name="session_id" id="session_id" value="">
+        <button type="submit">🚀 Sorgulamayı Başlat</button>
+    </form>
+
+    <div class="loading" id="loading"><div class="spinner"></div><p>Sorgulanıyor...</p></div>
+    <div id="statsPanel" class="stats" style="display: none;"></div>
+    <div class="button-group" id="downloadButtons" style="display: none;">
+        <button id="downloadCsvBtn">📥 CSV İndir</button>
+        <button id="downloadJsonBtn">📥 JSON İndir</button>
+    </div>
+    <div id="results"></div>
+</div>
+<script>
+    // URL'den session_id al
+    const urlParams = new URLSearchParams(window.location.search);
+    const sessionId = urlParams.get('session_id');
+    if (sessionId) {
+        document.getElementById('session_id').value = sessionId;
+    } else {
+        alert('Oturum bulunamadı, lütfen tekrar giriş yapın.');
+        window.location.href = '/';
+    }
+
+    const form = document.getElementById('searchForm');
+    const resultsDiv = document.getElementById('results');
+    const loadingDiv = document.getElementById('loading');
+    const statsPanel = document.getElementById('statsPanel');
+    const downloadButtons = document.getElementById('downloadButtons');
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        resultsDiv.innerHTML = '';
+        statsPanel.style.display = 'none';
+        downloadButtons.style.display = 'none';
+        loadingDiv.style.display = 'block';
+
+        const formData = new FormData(form);
+        try {
+            const response = await fetch('/check', { method: 'POST', body: formData });
+            if (!response.ok) {
+                const err = await response.text();
+                throw new Error(`Hata: ${err}`);
+            }
+            const data = await response.json();
+            displayStats(data.stats);
+            displayResults(data.results);
+            downloadButtons.style.display = 'flex';
+        } catch (err) {
+            resultsDiv.innerHTML = `<div class="error">❌ ${err.message}</div>`;
+        } finally {
+            loadingDiv.style.display = 'none';
+        }
+    });
+
+    function displayStats(stats) {
+        statsPanel.style.display = 'flex';
+        statsPanel.innerHTML = `
+            <div class="stat-card"><div class="stat-number">${stats.total}</div><div>Toplam</div></div>
+            <div class="stat-card"><div class="stat-number">${stats.found}</div><div>✅ Bulunan</div></div>
+            <div class="stat-card"><div class="stat-number">${stats.not_found}</div><div>❌ Bulunamayan</div></div>
+            <div class="stat-card"><div class="stat-number">${stats.errors}</div><div>⚠️ Hata</div></div>
+            <div class="stat-card"><div class="stat-number">${stats.success_rate}%</div><div>Başarı Oranı</div></div>
+        `;
+    }
+
+    function displayResults(results) {
+        if (Object.keys(results).length === 0) {
+            resultsDiv.innerHTML = '<p>Sonuç yok.</p>';
+            return;
+        }
+        for (const [key, info] of Object.entries(results)) {
+            const card = document.createElement('div');
+            card.className = 'result-item';
+            card.innerHTML = `<h3>🔎 ${key}</h3>`;
+            if (info.error) {
+                card.innerHTML += `<div class="error">⚠️ ${info.error}</div>`;
+            } else {
+                if (info.photo_base64) {
+                    const img = document.createElement('img');
+                    img.src = info.photo_base64;
+                    img.className = 'photo-preview';
+                    card.appendChild(img);
+                    delete info.photo_base64;
+                }
+                const pre = document.createElement('pre');
+                pre.textContent = JSON.stringify(info, null, 2);
+                card.appendChild(pre);
+            }
+            resultsDiv.appendChild(card);
+        }
+    }
+
+    document.getElementById('downloadCsvBtn').onclick = () => window.open(`/download/csv?session_id=${sessionId}`, '_blank');
+    document.getElementById('downloadJsonBtn').onclick = () => window.open(`/download/json?session_id=${sessionId}`, '_blank');
+</script>
+</body>
+</html>

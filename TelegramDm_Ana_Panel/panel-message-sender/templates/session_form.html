@@ -1,0 +1,130 @@
+<!-- templates/session_form.html -->
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Oturum Ekle</title>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+
+<style>
+body{
+    background:#0f172a;
+    color:#fff;
+    font-family:Arial, Helvetica, sans-serif;
+}
+.wrapper{
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:30px;
+}
+.cardx{
+    width:100%;
+    max-width:620px;
+    background:#111827;
+    border:1px solid #1e293b;
+    border-radius:22px;
+    padding:32px;
+    box-shadow:0 20px 40px rgba(0,0,0,.35);
+}
+.form-control{
+    background:#0b1220;
+    border:1px solid #334155;
+    color:#fff;
+    border-radius:12px;
+    padding:12px 14px;
+}
+.form-control:focus{
+    background:#0b1220;
+    color:#fff;
+    border-color:#38bdf8;
+    box-shadow:none;
+}
+label{
+    color:#cbd5e1;
+    margin-bottom:8px;
+    font-weight:600;
+}
+.btn-main{
+    background:#38bdf8;
+    border:none;
+    color:#fff;
+    border-radius:12px;
+    padding:12px;
+    font-weight:700;
+}
+.btn-main:hover{
+    background:#0ea5e9;
+}
+.muted{
+    color:#94a3b8;
+}
+a{
+    color:#38bdf8;
+    text-decoration:none;
+}
+</style>
+</head>
+<body>
+
+<div class="wrapper">
+<div class="cardx">
+
+<div class="mb-4 text-center">
+<h2><i class="bi bi-person-plus-fill"></i> Telegram Oturumu Ekle</h2>
+<p class="muted">Telegram hesabını panele bağla</p>
+</div>
+
+<form method="post">
+{{ form.hidden_tag() }}
+
+<div class="mb-3">
+<label>Oturum Adı</label>
+{{ form.name(class="form-control", placeholder="Örn: Ana Hesap") }}
+</div>
+
+<div class="mb-3">
+<label>API ID</label>
+{{ form.api_id(class="form-control", placeholder="12345678") }}
+</div>
+
+<div class="mb-3">
+<label>API HASH</label>
+{{ form.api_hash(class="form-control", placeholder="Telegram API HASH") }}
+</div>
+
+<div class="mb-4">
+<label>Telefon</label>
+{{ form.phone(class="form-control", placeholder="+90555xxxxxxx") }}
+</div>
+
+<div class="d-grid mb-3">
+<button class="btn btn-main">
+<i class="bi bi-lightning-charge-fill"></i>
+Kaydet ve Aktifleştir
+</button>
+</div>
+
+<div class="text-center">
+<a href="/">← Dashboard'a Dön</a>
+</div>
+
+</form>
+
+<hr class="border-secondary mt-4">
+
+<div class="small muted">
+API bilgilerini 
+<a href="https://my.telegram.org" target="_blank">my.telegram.org</a>
+adresinden alabilirsin.
+</div>
+
+</div>
+</div>
+
+</body>
+</html>

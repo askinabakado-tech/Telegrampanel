@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Telegram Hesap Doğrulayıcı - Giriş</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f0f2f5; margin: 0; padding: 20px; }
+        .container { max-width: 500px; margin: 50px auto; background: white; border-radius: 16px; padding: 2rem; box-shadow: 0 8px 20px rgba(0,0,0,0.1); }
+        h1 { color: #0088cc; }
+        label { display: block; margin-top: 1rem; font-weight: bold; }
+        input { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 8px; margin-top: 5px; }
+        button { margin-top: 1.5rem; background: #0088cc; color: white; border: none; padding: 10px 20px; border-radius: 40px; cursor: pointer; width: 100%; }
+        .step { display: none; }
+        .active { display: block; }
+        .error { color: red; margin-top: 10px; }
+        .info { background: #e3f2fd; padding: 10px; border-radius: 8px; margin-top: 10px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>📱 Telegram Girişi</h1>
+    <div id="step1" class="step active">
+        <label>API ID</label>
+        <input type="number" id="api_id" placeholder="Örn: 12345678">
+        <label>API Hash</label>
+        <input type="text" id="api_hash" placeholder="Örn: 1234abcd5678efgh">
+        <label>Telefon Numaranız (uluslararası format)</label>
+        <input type="text" id="phone" placeholder="+905551234567">
+        <button id="loginBtn">Giriş Yap</button>
+        <div id="error1" class="error"></div>
+    </div>
+    <div id="step2" class="step">
+        <p>Telegram uygulamanıza bir doğrulama kodu gönderildi.</p>
+        <label>Doğrulama Kodu</label>
+        <input type="text" id="code" placeholder="12345">
+        <button id="verifyCodeBtn">Kodu Doğrula</button>
+        <div id="error2" class="error"></div>
+    </div>
+    <div id="step3" class="step">
+        <p>İki aşamalı doğrulama şifrenizi girin.</p>
+        <label>Şifre</label>
+        <input type="password" id="password" placeholder="Şifreniz">
+        <button id="verifyPasswordBtn">Doğrula</button>
+        <div id="error3" class="error"></div>
+    </div>
+</div>
+<script>
+    let sessionId = null;
+    const step1 = document.getElementById('step1');
+    const step2 = document.getElementById('step2');
+    const step3 = document.getElementById('step3');
+
+    document.getElementById('loginBtn').addEventListener('click', async () => {
+        const api_id = document.getElementById('api_id').value;
+        const api_hash = document.getElementById('api_hash').value;
+        const phone = document.getElementById('phone').value;
+        if (!api_id || !api_hash || !phone) {
+            document.getElementById('error1').innerText = 'Tüm alanları doldurun.';
+            return;
+        }
+        try {
+            const res = await fetch('/init_login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: new URLSearchParams({ api_id, api_hash, phone_number: phone })
+            });
+            const data = await res.json();
+            if (res.ok) {
+                sessionId = data.session_id;
+                step1.classList.remove('active');
+                step2.classList.add('active');
+                document.getElementById('error1').innerText = '';
+            } else {
+                document.getElementById('error1').innerText = data.detail || 'Hata oluştu.';
+            }
+        } catch (err) {
+            document.getElementById('error1').innerText = err.message;
+        }
+    });
+
+    document.getElementById('verifyCodeBtn').addEventListener('click', async () => {
+        const code = document.getElementById('code').value;
+        if (!code) return;
+        try {
+            const res = await fetch('/verify_login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: new URLSearchParams({ session_id: sessionId, code })
+            });
+            const data = await res.json();
+            if (res.ok) {
+                if (data.status === 'success') {
+                    // Giriş başarılı, sorgulama sayfasına yönlendir
+                    window.location.href = '/check_page?session_id=' + sessionId;
+                } else if (data.status === 'password_needed') {
+                    step2.classList.remove('active');
+                    step3.classList.add('active');
+                }
+            } else {
+                document.getElementById('error2').innerText = data.detail || 'Hata oluştu.';
+            }
+        } catch (err) {
+            document.getElementById('error2').innerText = err.message;
+        }
+    });
+
+    document.getElementById('verifyPasswordBtn').addEventListener('click', async () => {
+        const password = document.getElementById('password').value;
+        if (!password) return;
+        try {
+            const res = await fetch('/verify_password', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: new URLSearchParams({ session_id: sessionId, password })
+            });
+            const data = await res.json();
+            if (res.ok) {
+                window.location.href = '/check_page?session_id=' + sessionId;
+            } else {
+                document.getElementById('error3').innerText = data.detail || 'Hata oluştu.';
+            }
+        } catch (err) {
+            document.getElementById('error3').innerText = err.message;
+        }
+    });
+</script>
+</body>
+</html>
